@@ -4,23 +4,9 @@
 
 /* global require */
 
-var utils = require('utils');
-
-var Config = {
-    siteRoot: 'https://thehub.gamesys.corp/',
-    auth: {
-        user: '?????',
-        pass: '?????'
-    },
-    images: {
-        store: 'screenshots/timesheet-{NAME}.jpg',
-        config: {
-            format: 'jpg',
-            quality: 85
-        }
-    }
-};
-var timeSheets = [];
+var utils = require('utils'),
+    config = require('./config'),
+    timeSheets = [];
 
 
 var casper = require('casper').create({
@@ -35,23 +21,30 @@ var casper = require('casper').create({
 
 
 // won't work due to x-domain & ssl issues
-function js_getTimesheets() {
+function _getTimesheets() {
     var links = document.querySelectorAll('.list a');
     return Array.prototype.map.call(links, function (el) {
         return el.getAttribute('href');
     });
 }
 
+function _sanitise(str) {
+    return str.replace(/\//g, '-');
+}
 
 function login() {
     var loggedIn = this.exists('#loggedInUserHeader');
     var form = 'form#loginForm';
 
+    if(!config.auth.user || !config.auth.pass) {
+        this.die('Login credentials not configured correctly in config', 1);
+    }
+
     if (!loggedIn) {
         if (this.exists(form)) {
             this.fill('form#loginForm', {
-                'j_username': Config.auth.user,
-                'j_password': Config.auth.pass
+                'j_username': config.auth.user,
+                'j_password': config.auth.pass
             }, true);
         } else {
             this.die('Not logged in and cannot find login form', 1);
@@ -64,31 +57,33 @@ function getTimesheetLinks() {
     if (this.fetchText('h1') === header) {
         timeSheets = this.getElementsAttribute('.list a', 'href');
     } else {
-        this.die('Failed to reach the timesheet page...');
+        this.die('Failed to reach the timesheet page... Please check Auth credentials');
     }
 }
 
 function processTimesheet() {
-    var link, name;
-    if(!timeSheets.length) {
+    var link, from, to;
+    if (!timeSheets.length) {
         this.log('Complete');
         return;
     }
 
     link = timeSheets.shift();
-    name = (link.match(/\/([^\/]+)$/) || []).pop();
-    if(name) {
-        this.log('Processing: ' + name);
-        this.open(Config.siteRoot + link).then(function() {
+    //this.log('Processing: ' + link);
+    this.open(config.siteRoot + link).then(function () {
 
-            this.captureSelector(
-                Config.images.store.replace(/\{NAME\}/,name),
-                '#contractor-timesheet',
-                Config.images.config
-            );
+        from = this.fetchText('h1 span:first-child');
+        to = this.fetchText('h1 span:last-child');
 
-        }.bind(this));
-    }
+        this.captureSelector(
+            config.images.name
+                .replace(/\{FROM_DATE\}/, _sanitise(from))
+                .replace(/\{TO_DATE\}/, _sanitise(to)),
+            '#contractor-timesheet',
+            config.images.output
+        );
+
+    }.bind(this));
 
     this.then(processTimesheet);
 
@@ -101,9 +96,9 @@ casper.on("resource.error", function (resourceError) {
 });
 
 
-casper.start(Config.siteRoot);
+casper.start(config.siteRoot);
 casper.then(login);
-casper.thenOpen(Config.siteRoot + 'contractorTimesheet/list');
+casper.thenOpen(config.siteRoot + 'contractorTimesheet/list');
 casper.then(getTimesheetLinks);
 casper.then(processTimesheet);
 
