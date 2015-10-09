@@ -36,7 +36,7 @@ function login() {
     var loggedIn = this.exists('#loggedInUserHeader');
     var form = 'form#loginForm';
 
-    if(!config.auth.user || !config.auth.pass) {
+    if (!config.auth.user || !config.auth.pass) {
         this.die('Login credentials not configured correctly in config', 1);
     }
 
@@ -55,25 +55,42 @@ function login() {
 function getTimesheetLinks() {
     var header = 'Submitted Timesheets';
     if (this.fetchText('h1') === header) {
-        timeSheets = this.getElementsAttribute('.list a', 'href');
+        var dates = this.fetchText('.list tbody tr').match(/\d{2}\/\d{2}\/\d{4}/g);
+        var links = this.getElementsAttribute('.list a', 'href');
+
+        timeSheets = dates.filter(function (item, idx) {
+            return !(idx % 4);
+        }).map(function (item, idx) {
+            return {
+                name: item,
+                link: links[idx]
+            }
+        });
+
+        //utils.dump(timeSheets);
     } else {
         this.die('Failed to reach the timesheet page... Please check Auth credentials');
     }
 }
 
 function processTimesheet() {
-    var link, from, to;
+    var item, from, to;
     if (!timeSheets.length) {
         this.log('Complete');
         return;
     }
 
-    link = timeSheets.shift();
-    //this.log('Processing: ' + link);
-    this.open(config.siteRoot + link).then(function () {
+    item = timeSheets.shift();
+    //this.log('Processing: ' + item.link);
+    this.open(config.siteRoot + item.link).then(function () {
 
         from = this.fetchText('h1 span:first-child');
         to = this.fetchText('h1 span:last-child');
+
+        // if only looking for last month
+        if(config.filter === 'month') {
+            // test date here..
+        }
 
         this.captureSelector(
             config.images.name
