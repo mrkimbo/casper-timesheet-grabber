@@ -87,15 +87,12 @@ function processTimesheet() {
         from = this.fetchText('h1 span:first-child');
         to = this.fetchText('h1 span:last-child');
 
-        // if only looking for last month
-        if(config.filter === 'month') {
-            // test date here..
-        }
+        var imgName = config.images.name
+            .replace(/\{FROM_DATE\}/, _sanitise(from))
+            .replace(/\{TO_DATE\}/, _sanitise(to));
 
         this.captureSelector(
-            config.images.name
-                .replace(/\{FROM_DATE\}/, _sanitise(from))
-                .replace(/\{TO_DATE\}/, _sanitise(to)),
+            config.images.folder + imgName,
             '#contractor-timesheet',
             config.images.output
         );
@@ -103,7 +100,6 @@ function processTimesheet() {
     }.bind(this));
 
     this.then(processTimesheet);
-
 }
 
 casper.on("resource.error", function (resourceError) {
